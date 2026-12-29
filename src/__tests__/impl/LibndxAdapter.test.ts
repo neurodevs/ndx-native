@@ -156,6 +156,12 @@ export default class LibndxAdapterTest extends AbstractPackageTest {
         string,
         RegisteredCallbackPointer,
     ][] = []
+    private static readonly callsToWriteBleGattBytes: [
+        string,
+        string,
+        Buffer,
+        number,
+    ][] = []
     private static readonly callsToWriteRfcomm: [string, Buffer, number][] = []
     private static readonly callsToStopRfcomm: string[][] = []
     private static numCallsToPumpRfcommEvents = 0
@@ -226,6 +232,7 @@ export default class LibndxAdapterTest extends AbstractPackageTest {
                 'str start_ble_gatt_backend(str uuid, OnConnectedFn *on_connected, OnLostFn *on_lost, OnReconnectFn *on_reconnect, OnDisconnectedFn *on_disconnected, CharCallback *callbacks, int num_callbacks)',
                 'str register_ble_gatt_char_callbacks(str uuid, CharCallback *callbacks, int num_callbacks)',
                 'str write_ble_gatt_char(str uuid, str charUuid, str value)',
+                'str write_ble_gatt_char_bytes(str uuid, str charUuid, const uint8 *data, uint64 length)',
                 'str start_ble_gatt_rssi_polling(str uuid, int interval_ms, OnRssiFn *on_rssi)',
                 'str stop_ble_gatt_rssi_polling(str uuid)',
                 'str stop_ble_gatt_backend(str uuid)',
@@ -645,6 +652,38 @@ export default class LibndxAdapterTest extends AbstractPackageTest {
                 this.bleValueToWrite,
             ],
             'writeBleGattChar did not call binding with expected args!'
+        )
+    }
+
+    @test()
+    protected static async writeBleGattCharPassesBufferAsRawBytes() {
+        const value = Buffer.from([0x02, 0x00, 0x00, 0x01])
+
+        const json = this.instance.writeBleGattChar({
+            deviceUuid: this.bleDeviceUuid,
+            charUuid: this.bleCharacteristicUuid,
+            value,
+        })
+
+        assert.isEqualDeep(
+            {
+                json,
+                text: this.callsToWriteBleGatt,
+                bytes: this.callsToWriteBleGattBytes,
+            },
+            {
+                json: this.successfulResult as typeof json,
+                text: [],
+                bytes: [
+                    [
+                        this.bleDeviceUuid,
+                        this.bleCharacteristicUuid,
+                        value,
+                        value.length,
+                    ],
+                ],
+            },
+            'writeBleGattChar did not pass a buffer as raw bytes!'
         )
     }
 
@@ -1535,6 +1574,10 @@ export default class LibndxAdapterTest extends AbstractPackageTest {
                 this.callsToWriteBleGatt.push(args)
                 return JSON.stringify(this.successfulResult)
             },
+            write_ble_gatt_char_bytes: (args) => {
+                this.callsToWriteBleGattBytes.push(args)
+                return JSON.stringify(this.successfulResult)
+            },
             start_ble_gatt_rssi_polling: (args) => {
                 this.callsToStartBleGattRssiPolling.push({
                     uuid: args[0],
@@ -1615,6 +1658,8 @@ export default class LibndxAdapterTest extends AbstractPackageTest {
         this.callsToCreateBleGatt.length = 0
         this.callsToStartBleGatt.length = 0
         this.callsToRegisterBleGattCharCallbacks.length = 0
+        this.callsToWriteBleGatt.length = 0
+        this.callsToWriteBleGattBytes.length = 0
         this.callsToStopBleGatt.length = 0
         this.callsToStartBleGattRssiPolling.length = 0
         this.callsToStopBleGattRssiPolling.length = 0

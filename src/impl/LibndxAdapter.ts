@@ -134,6 +134,11 @@ export default class LibndxAdapter implements Libndx {
             (args: [string, number, RegisteredCallbackPointer]) =>
                 f(args[0], args[1], args[2])
 
+        const wrapWriteBleGattCharBytes =
+            (f: (a: string, b: string, c: Buffer, d: number) => string) =>
+            (args: [string, string, Buffer, number]) =>
+                f(args[0], args[1], args[2], args[3])
+
         const wrapWriteRfcommBackend =
             (f: (a: string, b: Buffer, c: number) => string) =>
             (args: [string, Buffer, number]) =>
@@ -174,6 +179,11 @@ export default class LibndxAdapter implements Libndx {
             write_ble_gatt_char: wrap3(
                 lib.func(
                     'str write_ble_gatt_char(str uuid, str charUuid, str value)'
+                )
+            ),
+            write_ble_gatt_char_bytes: wrapWriteBleGattCharBytes(
+                lib.func(
+                    'str write_ble_gatt_char_bytes(str uuid, str charUuid, const uint8 *data, uint64 length)'
                 )
             ),
             start_ble_gatt_rssi_polling: wrapStartBleGattRssiPolling(
@@ -410,6 +420,17 @@ export default class LibndxAdapter implements Libndx {
 
     public writeBleGattChar(options: WriteBleGattCharOptions) {
         const { deviceUuid, charUuid: characteristicUuid, value } = options
+
+        if (typeof value !== 'string') {
+            return JSON.parse(
+                this.bindings.write_ble_gatt_char_bytes([
+                    deviceUuid,
+                    characteristicUuid,
+                    value,
+                    value.length,
+                ])
+            )
+        }
 
         return JSON.parse(
             this.bindings.write_ble_gatt_char([
@@ -816,7 +837,7 @@ export interface BleGattRssiOptions extends BleOptions {
 export interface WriteBleGattCharOptions {
     deviceUuid: string
     charUuid: string
-    value: string
+    value: string | Buffer
 }
 
 export interface CharacteristicCallback {
@@ -903,6 +924,7 @@ export interface LibndxBindings {
         args: [string, NativeCharCallback[], number]
     ): string
     write_ble_gatt_char(args: [string, string, string]): string
+    write_ble_gatt_char_bytes(args: [string, string, Buffer, number]): string
     start_ble_gatt_rssi_polling(
         args: [string, number, RegisteredCallbackPointer]
     ): string
